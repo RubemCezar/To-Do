@@ -427,9 +427,10 @@ function parseQuick(raw){
   if(lm){const found=state.lists.find(l=>norm(l).replace(/\s+/g,'-')===lm[2]);
     if(found){out.list=found;cut.push([lm.index,lm.index+lm[0].length]);
       if(lm[3]){const g=subsOf(found).find(x=>norm(x).replace(/\s+/g,'-')===lm[3]);if(g)out.group=g}}}
-  if(out.list&&!out.group){ // "na sublista roupa"
-    for(const g of [...subsOf(out.list)].sort((a,b)=>b.length-a.length)){
-      const re=new RegExp('\\b(?:na|no|em|para a|para o|pra) (?:minha )?sublista (?:de |da |do )?'+norm(g).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b');
+  const lctx=out.list||(typeof view==='string'&&view.startsWith('l:')?view.slice(2):'');
+  if(lctx&&!out.group){ // "na sublista roupa" (ou só "sublista roupa")
+    for(const g of [...subsOf(lctx)].sort((a,b)=>b.length-a.length)){
+      const re=new RegExp('\\b(?:(?:na|no|em|para a|para o|pra) )?(?:minha )?sublista (?:de |da |do )?'+norm(g).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b');
       const gm=re.exec(n);
       if(gm){out.group=g;cut.push([gm.index,gm.index+gm[0].length]);break}
     }
