@@ -242,7 +242,8 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
 <dialog id="nameDlg">
   <form method="dialog" id="nameForm" class="sh">
     <strong id="nameTitle">Nova lista</strong>
-    <label for="nName">Nome</label>
+    <div id="nListWrap" hidden><label for="nList">Em qual lista?</label><select id="nList"></select></div>
+    <label for="nName" id="nNameLbl">Nome</label>
     <input id="nName" maxlength="30" required>
     <div class="acts"><button type="button" id="nCancel">Cancelar</button><button class="pri" value="ok">Salvar</button></div>
   </form>
@@ -684,7 +685,7 @@ C.addEventListener('touchend',endGesture);C.addEventListener('touchcancel',endGe
 $('tabs').onclick=e=>{
   if(dragSuppress){dragSuppress=false;return}
   const b=e.target.closest('.tab');if(!b)return;
-  if(b.dataset.add){nameMode='new';$('nameTitle').textContent='Nova lista';$('nName').value='';$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50);return}
+  if(b.dataset.add){$('nListWrap').hidden=true;nameMode='new';$('nameTitle').textContent='Nova lista';$('nName').value='';$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50);return}
   resetSel();view=b.dataset.v;showDone=false;subSel='';render();
   $('tabs').querySelector('.on')?.scrollIntoView({inline:'center',block:'nearest'});
 };
@@ -748,7 +749,7 @@ window.addEventListener('pointerup',e=>{
 window.addEventListener('pointercancel',e=>{if(dr&&e.pointerId===dr.pid)dragStop()});
 $('subtabs').onclick=e=>{
   const b=e.target.closest('.stab');if(!b)return;
-  if(b.dataset.gadd){nameMode='newsub';$('nameTitle').textContent='Nova sublista';$('nName').value='';$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50);return}
+  if(b.dataset.gadd){$('nListWrap').hidden=true;nameMode='newsub';$('nameTitle').textContent='Nova sublista';$('nName').value='';$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50);return}
   resetSel();subSel=b.dataset.g;showDone=false;render();
 };
 $('btnSearch').onclick=()=>{resetSel();searchOn=!searchOn;$('q').classList.toggle('on',searchOn);if(searchOn)$('q').focus();else $('q').value='';render()};
@@ -785,10 +786,12 @@ $('addForm').onsubmit=e=>{e.preventDefault();
   if(!grp&&curList&&lst===curList&&subSel&&subSel!=='__none'&&subsOf(curList).includes(subSel))grp=subSel;
   state.tasks.push({id:uid(),title:p.title,done:false,prio:p.prio||aP,date,list:lst,group:grp,notes:'',subs:[],repeat:p.repeat||'',doneAt:'',created:Date.now(),time:p.time||'',remind:p.time?'0':'',notified:''});
   $('addDlg').close();save();render();buzz()};
-$('goBtn').onclick=e=>{if($('newTask').value.trim())return;e.preventDefault();$('aSub').hidden=!view.startsWith('l:');$('apop').hidden=!$('apop').hidden};
+$('goBtn').onclick=e=>{if($('newTask').value.trim())return;e.preventDefault();$('aSub').hidden=false;$('apop').hidden=!$('apop').hidden};
 $('apop').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;$('apop').hidden=true;const k=b.dataset.n;
   if(k==='task'){aP='media';aD='none';$('aTitle').value='';drawAdd();$('addDlg').showModal();$('aTitle').blur()}
-  else{nameMode=k==='list'?'new':'newsub';$('nameTitle').textContent=k==='list'?'Nova lista':'Nova sublista';$('nName').value='';$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50)}};
+  else{if(k==='sub'&&!view.startsWith('l:')&&!state.lists.length){toast('Crie uma lista primeiro');return}
+    nameMode=k==='list'?'new':'newsub';$('nameTitle').textContent=k==='list'?'Nova lista':'Nova sublista';$('nName').value='';
+    const needPick=k==='sub'&&!view.startsWith('l:');$('nListWrap').hidden=!needPick;if(needPick)$('nList').innerHTML=state.lists.map(l=>`<option>${esc(l)}</option>`).join('');$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50)}};
 document.addEventListener('pointerdown',e=>{if(!$('apop').hidden&&!e.target.closest('#apop,#goBtn'))$('apop').hidden=true});
 document.addEventListener('pointerdown',e=>{if(!$('ppop').hidden&&!e.target.closest('#ppop,#pbtn'))$('ppop').hidden=true});
 $('form').onsubmit=e=>{
@@ -864,8 +867,11 @@ $('nCancel').onclick=()=>$('nameDlg').close();
 $('nameForm').addEventListener('submit',()=>{
   const n=$('nName').value.trim();
   if(nameMode==='newsub'||nameMode==='subrename'){
-    if(!n||['todas','sem sublista','__none'].includes(n.toLowerCase())||!view.startsWith('l:'))return;
-    const l=view.slice(2),arr=state.sublists[l]||(state.sublists[l]=[]);
+    const pick=!$('nListWrap').hidden;
+    if(!n||['todas','sem sublista','__none'].includes(n.toLowerCase())||(!pick&&!view.startsWith('l:')))return;
+    const l=pick?$('nList').value:view.slice(2);if(!state.lists.includes(l))return;
+    if(pick&&view!=='l:'+l){view='l:'+l;showDone=false}
+    const arr=state.sublists[l]||(state.sublists[l]=[]);
     if(nameMode==='newsub'){if(!arr.includes(n))arr.push(n);subSel=n}
     else{const old=subSel;if(n!==old&&!arr.includes(n)){state.sublists[l]=arr.map(g=>g===old?n:g);state.tasks.forEach(t=>{if(t.list===l&&t.group===old)t.group=n});subSel=n}}
     save();render();return;
@@ -894,7 +900,7 @@ $('btnMenu').onclick=()=>{
   $('mAlexa').textContent=alexa?'Alexa conectada ✓ (desconectar)':'Conectar Alexa';
   $('menuDlg').showModal();
 };
-$('mRename').onclick=()=>{$('menuDlg').close();nameMode='rename';$('nameTitle').textContent='Renomear lista';$('nName').value=view.slice(2);$('nameDlg').showModal()};
+$('mRename').onclick=()=>{$('menuDlg').close();nameMode='rename';$('nListWrap').hidden=true;$('nameTitle').textContent='Renomear lista';$('nName').value=view.slice(2);$('nameDlg').showModal()};
 function drawSwatches(){
   const l=view.slice(2),cur=listColor(l);
   $('swatches').innerHTML=PICK.map(c=>`<button type="button" class="sw ${c===cur?'on':''}" data-c="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('');
@@ -906,7 +912,7 @@ $('swatches').onclick=e=>{
 };
 $('cDefault').onclick=()=>{if(!view.startsWith('l:'))return;delete state.colors[view.slice(2)];save();render();drawSwatches()};
 $('cClose').onclick=()=>$('colorDlg').close();
-$('mSubRename').onclick=()=>{$('menuDlg').close();nameMode='subrename';$('nameTitle').textContent='Renomear sublista';$('nName').value=subSel;$('nameDlg').showModal()};
+$('mSubRename').onclick=()=>{$('menuDlg').close();nameMode='subrename';$('nListWrap').hidden=true;$('nameTitle').textContent='Renomear sublista';$('nName').value=subSel;$('nameDlg').showModal()};
 $('mSubDel').onclick=()=>{
   const l=view.slice(2),g=subSel;
   if(!g||!confirm(`Excluir a sublista "${g}"? As tarefas dela não serão apagadas: continuam na lista "${l}", sem sublista.`))return;
