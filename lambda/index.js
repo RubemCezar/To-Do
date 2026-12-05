@@ -39,7 +39,7 @@ const CONFIRMA = ['Pronto, adicionei', 'Feito, anotei', 'Certo, adicionei', 'Ano
 const LaunchHandler = {
   canHandle: h => Alexa.getRequestType(h.requestEnvelope) === 'LaunchRequest',
   handle: h => h.responseBuilder
-    .speak('O que você quer adicionar? Por exemplo: adicionar comprar pão amanhã.')
+    .speak('O que você quer adicionar?')
     .reprompt('Diga, por exemplo: anotar ligar para o dentista.')
     .getResponse(),
 };
