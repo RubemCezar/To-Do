@@ -457,10 +457,15 @@ function parseQuick(raw){
       if(gm){out.group=g;cut.push([gm.index,gm.index+gm[0].length]);break}
     }
   }
-  if(!out.list){ // "...no compromissos" no fim da frase, sem a palavra "lista"
+  if(!out.list){ // "...no compromissos" / "em a fazer" (a Alexa às vezes escreve "em afazer" ou "na fazer")
+    const PRE='(?:na|no|nas|nos|em|num|numa|para a|para o|para|pra a|pra o|pra|pro|ao|dentro d[aoe])';
     for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){
-      const re=new RegExp('\\b(?:na|no|nas|nos|em|num|numa|para a|para o|para|pra a|pra o|pra|pro|ao|dentro d[aoe]) '+norm(l).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b');
-      const m=re.exec(n);if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
+      const nm=norm(l),esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      let body=esc(nm).replace(/\s+/g,'[\\s-]*'),alts=[PRE+'\\s+'+body];
+      const art=/^(a|o) (.+)$/.exec(nm); // "A fazer": também "afazer", "na fazer" (= em + a)
+      if(art){const rest=esc(art[2]).replace(/\s+/g,'[\\s-]*');alts.push(PRE+'\\s+'+art[1]+rest);alts.push('(?:na|pra|pro|no)\\s+'+rest)}
+      const m=new RegExp('\\b(?:'+alts.join('|')+')\\b').exec(n);
+      if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
     }
   }
   if(!out.list){const fm=/\s+(?:a|para|pra) fazer\s*$/.exec(n);if(fm)cut.push([fm.index,fm.index+fm[0].length])} // "cortar cabelo a fazer"
