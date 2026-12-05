@@ -193,6 +193,8 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
   </div>
 </form>
 
+<div class="ppop" id="tpop" hidden style="position:fixed;bottom:auto"><button data-p="alta"><i class="d-alta"></i>Alta</button><button data-p="media"><i class="d-media"></i>Média</button><button data-p="baixa"><i class="d-baixa"></i>Baixa</button></div>
+
 <dialog id="sheet">
   <form method="dialog" id="eform" class="sh">
     <input id="eTitle" aria-label="Título" placeholder="Título">
@@ -208,8 +210,8 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
       <div><label for="eRemind">Lembrete</label>
         <select id="eRemind"><option value="">Sem lembrete</option><option value="0">Na hora</option><option value="10">10 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></div>
     </div>
-    <label>Prioridade</label>
-    <div class="seg" id="prioSeg"><button type="button" data-p="baixa">Baixa</button><button type="button" data-p="media">Média</button><button type="button" data-p="alta">Alta</button></div>
+    <label hidden>Prioridade</label>
+    <div class="seg" id="prioSeg" hidden><button type="button" data-p="baixa">Baixa</button><button type="button" data-p="media">Média</button><button type="button" data-p="alta">Alta</button></div>
     <div class="two">
       <div><label for="eRepeat">Repetir</label>
         <select id="eRepeat"><option value="">Não repete</option><option value="daily">Todo dia</option><option value="weekly">Toda semana</option><option value="monthly">Todo mês</option></select></div>
@@ -635,6 +637,18 @@ $('selCancel').onclick=()=>{resetSel();render()};
 $('selAll').onclick=()=>{selIds=new Set([...document.querySelectorAll('#content li.task')].map(l=>l.dataset.id));render()};
 $('selDel').onclick=()=>{const ids=new Set(selIds);resetSel();removeMany(ids);render()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selMode){resetSel();render()}});
+let tpopId=null;
+function openPrioPop(li,el){
+  const t=get(li.dataset.id);if(!t)return;tpopId=t.id;buzz();
+  const pop=$('tpop'),r=el.getBoundingClientRect();
+  pop.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===t.prio));
+  pop.hidden=false;
+  const h=pop.offsetHeight,w=pop.offsetWidth;
+  pop.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+  pop.style.top=(r.bottom+h+8<innerHeight?r.bottom+6:Math.max(8,r.top-h-6))+'px';
+}
+$('tpop').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const t=get(tpopId);$('tpop').hidden=true;if(!t)return;t.prio=b.dataset.p;save();render()};
+document.addEventListener('pointerdown',e=>{if(!$('tpop').hidden&&!e.target.closest('#tpop'))$('tpop').hidden=true},true);
 const C=$('content');
 C.addEventListener('contextmenu',e=>{if(e.target.closest('li.task'))e.preventDefault()});
 C.addEventListener('touchstart',e=>{
@@ -642,9 +656,9 @@ C.addEventListener('touchstart',e=>{
   const li=e.target.closest('li.task');
   if(!li||e.touches.length!==1){gest=null;return}
   if(openLi&&openLi!==li)closeSwipe();
-  const p=e.touches[0];
+  const p=e.touches[0];const onChk=e.target.closest('.chk');
   gest={li,x:p.clientX,y:p.clientY,dx:0,mode:'',base:li===openLi?-96:0,timer:null};
-  if(!selMode)gest.timer=setTimeout(()=>{if(gest&&!gest.mode){gest.mode='lp';lpPending=true;enterSel(li.dataset.id)}},450);
+  if(!selMode)gest.timer=setTimeout(()=>{if(gest&&!gest.mode){gest.mode='lp';lpPending=true;if(onChk)openPrioPop(li,onChk);else enterSel(li.dataset.id)}},450);
 },{passive:true});
 C.addEventListener('touchmove',e=>{
   if(!gest||gest.mode==='lp')return;
