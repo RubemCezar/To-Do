@@ -436,6 +436,13 @@ function parseQuick(raw){
       if(gm){out.group=g;cut.push([gm.index,gm.index+gm[0].length]);break}
     }
   }
+  if(!out.list){ // "...no compromissos" no fim da frase, sem a palavra "lista"
+    for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){
+      const re=new RegExp('\\b(?:na|no|em|para a|para o|pra|pro) '+norm(l).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$');
+      const m=re.exec(n.trimEnd());if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
+    }
+  }
+  if(!out.list){const fm=/\s+(?:a|para|pra) fazer\s*$/.exec(n);if(fm)cut.push([fm.index,fm.index+fm[0].length])} // "cortar cabelo a fazer"
   let t='';
   for(let i=0;i<raw.length;i++)if(!cut.some(([a,b])=>i>=a&&i<b))t+=raw[i];
   t=t.replace(/\s+/g,' ').trim().replace(/^[,;:-]\s*|\s*[,;:-]$/g,'');
