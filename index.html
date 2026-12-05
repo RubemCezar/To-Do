@@ -421,7 +421,7 @@ function parseQuick(raw){
     const names=[norm(l),...(AL[norm(l)]||[])].map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
     const re=new RegExp('\\b(?:na|no|em|para a|para o|pra|a) (?:minha )?(?:lista|aba|categoria|secao) (?:de |da |do )?(?:'+names.join('|')+')\\b');
     let lm2=re.exec(n);
-    if(!lm2&&AL[norm(l)]){const re2=new RegExp('\\b(?:na|no|em|do|da|para o|para a|pro|pra) (?:'+AL[norm(l)].join('|')+')\\b');lm2=re2.exec(n)} // "no mercado" sem a palavra lista
+    if(!lm2&&AL[norm(l)]){const re2=new RegExp('\\b(?:na|no|nas|nos|em|num|numa|do|da|para o|para a|para|pro|pra|ao) (?:'+AL[norm(l)].join('|')+')\\b');lm2=re2.exec(n)} // "no mercado" sem a palavra lista
     if(lm2){out.list=l;cut.push([lm2.index,lm2.index+lm2[0].length]);n=n.slice(0,lm2.index)+'\u0001'.repeat(lm2[0].length)+n.slice(lm2.index+lm2[0].length);break}
   }
   const lm=/(^|\s)#([a-z0-9_-]+)(?:\/([a-z0-9_-]+))?/.exec(n);
@@ -438,8 +438,8 @@ function parseQuick(raw){
   }
   if(!out.list){ // "...no compromissos" no fim da frase, sem a palavra "lista"
     for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){
-      const re=new RegExp('\\b(?:na|no|em|para a|para o|pra|pro) '+norm(l).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$');
-      const m=re.exec(n.trimEnd());if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
+      const re=new RegExp('\\b(?:na|no|nas|nos|em|num|numa|para a|para o|para|pra a|pra o|pra|pro|ao|dentro d[aoe]) '+norm(l).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b');
+      const m=re.exec(n);if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
     }
   }
   if(!out.list){const fm=/\s+(?:a|para|pra) fazer\s*$/.exec(n);if(fm)cut.push([fm.index,fm.index+fm[0].length])} // "cortar cabelo a fazer"
