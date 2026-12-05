@@ -235,7 +235,7 @@ dialog::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
     <input id="aTitle" placeholder="O que precisa fazer?" maxlength="200" required autocomplete="off">
     <div class="seg" id="aPrio" style="margin-top:14px"><button type="button" data-p="alta">Alta</button><button type="button" data-p="media" class="on">Média</button><button type="button" data-p="baixa">Baixa</button></div>
     <div class="chips" id="aDate"><button type="button" data-d="hoje">Hoje</button><button type="button" data-d="amanha">Amanhã</button><button type="button" data-d="none" class="on">Sem data</button></div>
-    <div class="acts"><button type="button" id="aCancel">Cancelar</button><button class="pri" value="ok">Adicionar</button></div>
+    <div class="acts"><button type="button" id="aAddCancel">Cancelar</button><button class="pri" value="ok">Adicionar</button></div>
   </form>
 </dialog>
 
@@ -775,7 +775,7 @@ let aP='media',aD='none';
 function drawAdd(){$('aPrio').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===aP));$('aDate').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.d===aD))}
 $('aPrio').onclick=e=>{const b=e.target.closest('[data-p]');if(b){aP=b.dataset.p;drawAdd()}};
 $('aDate').onclick=e=>{const b=e.target.closest('[data-d]');if(b){aD=b.dataset.d;drawAdd()}};
-$('aCancel').onclick=()=>$('addDlg').close();
+$('aAddCancel').onclick=()=>$('addDlg').close();
 $('addForm').onsubmit=e=>{e.preventDefault();
   const raw=$('aTitle').value.trim();if(!raw)return;const p=parseQuick(raw);
   let date=aD==='hoje'?today():aD==='amanha'?ymd(addDays(new Date(),1)):(p.date||(view==='hoje'?today():view==='cal'?calSel:''));
