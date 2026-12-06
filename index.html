@@ -371,6 +371,7 @@ window.addEventListener('storage',e=>{ // outra janela/aba do app mexeu nos dado
   if(e.key!==KEY||!e.newValue)return;
   try{state=normalize(JSON.parse(e.newValue));render()}catch(_){}
 });
+var finishing=new Set();
 let view=(()=>{try{const v=localStorage.getItem('tarefas.view')||'hoje';return(v==='hoje'||v==='cal'||v.startsWith('l:'))?v:'hoje'}catch(e){return 'hoje'}})(),showDone=false,searchOn=false,justId=null,draft=null,editId=null,nameMode='new';
 let showSoon=false,showNoDate=false;
 let selMode=false,selIds=new Set(),openLi=null,gest=null,suppress=0,lpPending=false; // seleção em massa e deslizar para excluir
@@ -383,7 +384,7 @@ let subSel=''; // sublista aberta dentro da lista ('' = todas, '__none' = sem su
 
 /* ---------- entrada rápida em português ---------- */
 function parseQuick(raw){
-  let n=norm(raw);const cut=[];const out={};
+  raw=String(raw).normalize('NFC');let n=norm(raw);const cut=[];const out={};
   const take=(re,fn)=>{const m=re.exec(n);if(!m)return;if(fn(m)===false)return;cut.push([m.index,m.index+m[0].length]);
     n=n.slice(0,m.index)+'\u0001'.repeat(m[0].length)+n.slice(m.index+m[0].length)};
   const NUM={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,quinze:15,vinte:20,trinta:30};
@@ -412,7 +413,7 @@ function parseQuick(raw){
   take(/\b(todo dia|todos os dias|diariamente)\b/,()=>out.repeat='daily');
   take(/\b(toda semana|semanalmente)\b/,()=>out.repeat='weekly');
   take(/\b(todo mes|mensalmente)\b/,()=>out.repeat='monthly');
-  take(/\b(?:(toda|todo|todas|todos|na|no|proxima|proximo|nesta|neste|esta|este)\s+)?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?(\s+(?:que vem|proxima|proximo))?\b/,m=>{
+  take(/\b(?:(toda|todo|todas|todos|na|no|proxima|proximo|nesta|neste|esta|este)\s+)?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?(\s+(?:que vem|proxima|proximo))?\b(?!\s+(?:via|vez|chamada|opcao|mao|parte|etapa|fase|serie|guerra|edicao|dose))/,m=>{
     const idx=DOW.indexOf(m[2]);let diff=(idx-new Date().getDay()+7)%7;
     if(((m[1]&&/^prox/.test(m[1]))||m[3])&&diff===0)diff=7;
     out.date=ymd(addDays(new Date(),diff));
@@ -426,8 +427,9 @@ function parseQuick(raw){
   take(/\bmeio[- ]dia\b/,()=>out.time='12:00');
   take(/\bmeia[- ]noite\b/,()=>out.time='00:00');
   // horário: "às 15h", "as 15h30", "15:30", "15h30"; "15h" sozinho só vale a partir das 7h (evita "estudar 3h")
-  take(/\b(as\s+)?([01]?\d|2[0-3])\s?(?:h|horas?)([0-5]\d)?\b/,m=>{
-    if(!m[1]&&!m[3]&&+m[2]<7)return false;
+  take(/\b(as\s+)?([01]?\d|2[0-3])\s?(h|horas?)([0-5]\d)?\b/,m=>{
+    if(!m[1]&&(/^hora/.test(m[3])||(!m[4]&&+m[2]<7)))return false; // "dormir 8 horas" é duração
+    m[3]=m[4];
     out.time=pad(+m[2])+':'+pad(m[3]?+m[3]:0);
   });
   take(/\b(as\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/,m=>{out.time=pad(+m[2])+':'+m[3]});
@@ -443,7 +445,7 @@ function parseQuick(raw){
   take(/(^|\s)!(alta|media|baixa|1|2|3)\b/,m=>{out.prio={alta:'alta',1:'alta',media:'media',2:'media',baixa:'baixa',3:'baixa'}[m[2]]});
   take(/\bprioridade (alta|media|baixa)\b/,m=>{out.prio=m[1]});
   take(/\b(muito )?urgente\b/,()=>{out.prio='alta'});
-  take(/\b(muito importante|importante|prioridade maxima)\b/,()=>{out.prio='alta'});
+  if(/\b(importante|prioridade maxima)\b/.test(n)&&!out.prio)out.prio='alta'; // mantém a palavra no nome ("documento importante")
   take(/\b(sem pressa|quando der|pouco importante)\b/,()=>{out.prio='baixa'});
   for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){ // nomes maiores primeiro: "Casa nova" antes de "Casa"
     const AL={compras:['mercado','supermercado','feira']}; // apelidos falados
@@ -457,6 +459,17 @@ function parseQuick(raw){
   if(lm){const found=state.lists.find(l=>norm(l).replace(/\s+/g,'-')===lm[2]);
     if(found){out.list=found;cut.push([lm.index,lm.index+lm[0].length]);
       if(lm[3]){const g=subsOf(found).find(x=>norm(x).replace(/\s+/g,'-')===lm[3]);if(g)out.group=g}}}
+  if(!out.list){ // "...no compromissos" / "em a fazer" (a Alexa às vezes escreve "em afazer" ou "na fazer")
+    const PRE='(?:na|no|nas|nos|em|num|numa|para a|para o|para|pra a|pra o|pra|pro|ao|dentro d[aoe])';
+    for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){
+      const nm=norm(l),esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+      let body=esc(nm).replace(/\s+/g,'[\\s-]*'),alts=[PRE+'\\s+'+body];
+      const art=/^(a|o) (.+)$/.exec(nm); // "A fazer": também "afazer", "na fazer" (= em + a)
+      if(art){const rest=esc(art[2]).replace(/\s+/g,'[\\s-]*');alts.push(PRE+'\\s+'+art[1]+rest);alts.push('(?:na|no)\\s+'+rest)}
+      const m=new RegExp('\\b(?:'+alts.join('|')+')\\b').exec(n);
+      if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
+    }
+  }
   const lctx=out.list||(typeof view==='string'&&view.startsWith('l:')?view.slice(2):'');
   if(lctx&&!out.group){ // "na sublista roupa" (ou só "sublista roupa")
     for(const g of [...subsOf(lctx)].sort((a,b)=>b.length-a.length)){
@@ -465,22 +478,11 @@ function parseQuick(raw){
       if(gm){out.group=g;cut.push([gm.index,gm.index+gm[0].length]);break}
     }
   }
-  if(!out.list){ // "...no compromissos" / "em a fazer" (a Alexa às vezes escreve "em afazer" ou "na fazer")
-    const PRE='(?:na|no|nas|nos|em|num|numa|para a|para o|para|pra a|pra o|pra|pro|ao|dentro d[aoe])';
-    for(const l of [...state.lists].sort((a,b)=>b.length-a.length)){
-      const nm=norm(l),esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      let body=esc(nm).replace(/\s+/g,'[\\s-]*'),alts=[PRE+'\\s+'+body];
-      const art=/^(a|o) (.+)$/.exec(nm); // "A fazer": também "afazer", "na fazer" (= em + a)
-      if(art){const rest=esc(art[2]).replace(/\s+/g,'[\\s-]*');alts.push(PRE+'\\s+'+art[1]+rest);alts.push('(?:na|pra|pro|no)\\s+'+rest)}
-      const m=new RegExp('\\b(?:'+alts.join('|')+')\\b').exec(n);
-      if(m){out.list=l;cut.push([m.index,m.index+m[0].length]);break}
-    }
-  }
   if(!out.list){const fm=/\s+(?:a|para|pra) fazer\s*$/.exec(n);if(fm)cut.push([fm.index,fm.index+fm[0].length])} // "cortar cabelo a fazer"
   if(!out.time){ // "às 10" (sem h): só vale se for o fim da frase, para não confundir com "as 3 laranjas"
     const m=/\bas\s+([01]?\d|2[0-3])\b/.exec(n);
     const from=m?m.index+m[0].length:0,rest=m?[...n.slice(from)].map((c,i)=>cut.some(([a,b])=>from+i>=a&&from+i<b)?'\u0001':c).join(''):'';
-    if(m&&/^[\s\u0001,.;]*$/.test(rest)){out.time=pad(+m[1])+':00';cut.push([m.index,m.index+m[0].length])}
+    if(m&&/^[\s\u0001,.;]*$/.test(rest)){const h=+m[1];out.time=pad(h>=1&&h<=6?h+12:h)+':00';cut.push([m.index,m.index+m[0].length])}
   }
   let t='';
   for(let i=0;i<raw.length;i++)if(!cut.some(([a,b])=>i>=a&&i<b))t+=raw[i];
@@ -513,7 +515,6 @@ function toast(msg,undo){
 $('toastUndo').onclick=()=>{if(toastFn)toastFn();toastFn=null;$('toast').classList.remove('on')};
 
 /* ---------- ações ---------- */
-let finishing=new Set();
 function toggle(id){
   const t=get(id);if(!t)return;
   const li=document.querySelector('.task[data-id="'+id+'"]');
@@ -551,7 +552,7 @@ const byDate=(a,b)=>(a.date||'9').localeCompare(b.date||'9')||byTime(a,b);
 function rowHTML(t){
   const late=t.date&&!t.done&&diffDays(t.date)<0;
   const sd=t.subs.filter(s=>s.done).length;
-  return `<li class="task pr-${t.prio} ${t.done?'done':''} ${justId===t.id?'just':''} ${selIds.has(t.id)?'sel':''}" data-id="${t.id}"><div class="rowin">
+  return `<li class="task pr-${t.prio} ${t.done?'done':''} ${justId===t.id?'just':''} ${finishing.has(t.id)?'finishing':''} ${selIds.has(t.id)?'sel':''}" data-id="${t.id}"><div class="rowin">
     <button class="chk p-${t.prio}" data-a="toggle" aria-label="Concluir"></button>
     <div class="body" data-a="open"><div class="t">${esc(t.title)}</div>
     <div class="meta">${t.list&&!view.startsWith('l:')?`<span class="lst"><i style="background:${listColor(t.list)}"></i>${esc(t.list)}${t.group?' · '+esc(t.group):''}</span>`:(t.list&&t.group?`<span class="lst">${esc(t.group)}</span>`:'')}
@@ -840,7 +841,7 @@ $('aDate').onclick=e=>{const b=e.target.closest('[data-d]');if(b){aD=b.dataset.d
 $('aAddCancel').onclick=()=>$('addDlg').close();
 $('addForm').onsubmit=e=>{e.preventDefault();
   const raw=$('aTitle').value.trim();if(!raw)return;const p=parseQuick(raw);
-  let date=aD==='hoje'?today():aD==='amanha'?ymd(addDays(new Date(),1)):(p.date||(view==='hoje'?today():view==='cal'?calSel:''));
+  let date=p.date||(aD==='hoje'?today():aD==='amanha'?ymd(addDays(new Date(),1)):(view==='cal'?calSel:''));
   if((p.repeat||p.time)&&!date)date=today();
   const curList=view.startsWith('l:')?view.slice(2):'',lst=p.list||curList;let grp=p.group||'';
   if(!grp&&curList&&lst===curList&&subSel&&subSel!=='__none'&&subsOf(curList).includes(subSel))grp=subSel;
@@ -848,7 +849,7 @@ $('addForm').onsubmit=e=>{e.preventDefault();
   $('addDlg').close();save();render();buzz()};
 $('goBtn').onclick=e=>{if($('newTask').value.trim())return;e.preventDefault();$('aSub').hidden=false;$('apop').hidden=!$('apop').hidden};
 $('apop').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;$('apop').hidden=true;const k=b.dataset.n;
-  if(k==='task'){aP='media';aD='none';$('aTitle').value='';drawAdd();$('addDlg').showModal();$('aTitle').blur()}
+  if(k==='task'){aP='media';aD=view==='hoje'?'hoje':'none';$('aTitle').value='';drawAdd();$('addDlg').showModal();$('aTitle').blur()}
   else{if(k==='sub'&&!view.startsWith('l:')&&!state.lists.length){toast('Crie uma lista primeiro');return}
     nameMode=k==='list'?'new':'newsub';$('nameTitle').textContent=k==='list'?'Nova lista':'Nova sublista';$('nName').value='';
     const needPick=k==='sub'&&!view.startsWith('l:');$('nListWrap').hidden=!needPick;if(needPick)$('nList').innerHTML=state.lists.map(l=>`<option>${esc(l)}</option>`).join('');$('nameDlg').showModal();setTimeout(()=>$('nName').focus(),50)}};
