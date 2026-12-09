@@ -1,4 +1,4 @@
-const CACHE = 'tarefas-v28';
+const CACHE = 'tarefas-v29';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

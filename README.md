@@ -13,6 +13,9 @@ App de lista de tarefas (PWA): limpo, offline e instalável no Android e no iPho
 - **Horário e lembretes** (`reunião às 15h30`), com notificação enquanto o app está aberto ou ao abrir
 - **Alexa** (em configuração): dizer uma tarefa para a Alexa e ela aparecer no app — ver `alexa/`
 - Busca, desfazer ao concluir ou excluir, backup (exportar e importar)
+- **Gestos:** deslizar para a direita conclui, para a esquerda exclui; segurar seleciona várias
+- **Atrasadas:** botão "Mover para hoje"
+- **Backup:** armazenamento persistente e lembrete quando o último backup tem mais de 30 dias
 - Modo escuro automático; funciona offline; dados salvos no próprio aparelho
 
 ## Como instalar
