@@ -21,3 +21,12 @@ App de lista de tarefas (PWA): limpo, offline e instalável no Android e no iPho
 ## Como instalar
 - **Android (Chrome):** menu ⋮ → "Adicionar à tela inicial" / "Instalar app"
 - **iPhone (Safari):** Compartilhar → "Adicionar à Tela de Início"
+
+## App Android (APK)
+
+A pasta `apk/` tem o app Android: ele abre este site e agenda os lembretes no próprio celular, para tocarem na hora mesmo com o app fechado (e depois de reiniciar o celular).
+
+- O GitHub Actions (`.github/workflows/apk.yml`) monta o APK a cada mudança em `apk/` e publica numa Release `apk-v<N>` com o arquivo `tarefas.apk`.
+- O app confere as Releases ao abrir e mostra o botão **Atualizar versão**.
+- Assinatura: um único segredo do repositório, `APK_SENHA`. Na primeira vez o Actions cria a chave do app e guarda-a cifrada com essa senha em `apk/chave.enc`. Não apague nem troque o segredo, senão o celular não aceita mais atualizações (seria preciso desinstalar e instalar de novo).
+- As tarefas do app ficam separadas das do Chrome: para passar, exporte o backup no Chrome e importe no app.

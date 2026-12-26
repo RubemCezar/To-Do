@@ -401,7 +401,8 @@ try{
 }catch(e){state=normalize(null)}
 let saveWarned=false;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){
-  if(!saveWarned){saveWarned=true;setTimeout(()=>toast('Não consegui salvar neste aparelho. Exporte um backup.'),0)}}};
+  if(!saveWarned){saveWarned=true;setTimeout(()=>toast('Não consegui salvar neste aparelho. Exporte um backup.'),0)}}
+  syncApp()};
 window.addEventListener('storage',e=>{ // outra janela/aba do app mexeu nos dados
   if(e.key!==KEY||!e.newValue)return;
   try{state=normalize(JSON.parse(e.newValue));render()}catch(_){}
@@ -1170,7 +1171,36 @@ async function notify(title,body,tag){
     if(reg){await reg.showNotification(title,{body,tag,icon:'icon-192-v2.png',badge:'icon-192-v2.png'});return}}catch(e){}
   try{new Notification(title,{body,tag,icon:'icon-192-v2.png'})}catch(e){}
 }
+/* ---------- app Android (APK): os lembretes ficam agendados no celular e tocam com o app fechado ---------- */
+function ponte(){const p=window.TarefasPonte;return p&&typeof p.postMessage==='function'?p:null}
+var syncTimer=0,permResp=null;
+function syncApp(){ // manda ao app Android a lista de lembretes futuros (ele troca todos os alarmes por esta lista)
+  if(!ponte())return;clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>{const p=ponte();if(!p)return;
+    const now=Date.now(),its=[];
+    if(state.settings.notify)for(const t of state.tasks){
+      if(t.done||!t.date||!t.time||t.remind==='')continue;
+      const at=new Date(t.date+'T'+t.time+':00').getTime()-Number(t.remind)*60000;
+      if(!(at>now)||at-now>62*864e5)continue;
+      const when={'0':'Agora','10':'Em 10 min','60':'Em 1 hora','1440':'Amanhã'}[t.remind]||'';
+      its.push({id:t.id,at,titulo:String(t.title).slice(0,200),texto:(when?when+' · ':'')+t.time});
+    }
+    its.sort((a,b)=>a.at-b.at);
+    try{p.postMessage(JSON.stringify({t:'lembretes',itens:its.slice(0,300)}))}catch(e){}
+  },400);
+}
+if(ponte()){
+  ponte().onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}
+    if(m.t==='permissao'&&permResp){permResp(!!m.ok);permResp=null}};
+  try{ponte().postMessage(JSON.stringify({t:'pronto'}))}catch(e){}
+  if(state.settings.notify){ // lembretes ligados (ex.: backup importado): confere a permissão do Android
+    permResp=ok=>{if(!ok)toast('Libere as notificações do app Tarefas para os lembretes tocarem.')};
+    try{ponte().postMessage(JSON.stringify({t:'permissao'}))}catch(e){}
+  }
+  syncApp();
+}
 function checkReminders(){
+  if(ponte())return; // no app Android quem avisa é o próprio celular
   if(!state.settings.notify||!('Notification' in window)||Notification.permission!=='granted')return;
   const now=Date.now();let changed=false;
   for(const t of state.tasks){
@@ -1186,6 +1216,12 @@ function checkReminders(){
 }
 $('mNotify').onclick=async()=>{
   if(state.settings.notify){state.settings.notify=false;save();$('menuDlg').close();toast('Notificações desativadas');return}
+  if(ponte()){ // app Android: o próprio Android pede a permissão
+    const ok=await new Promise(r=>{permResp=r;try{ponte().postMessage(JSON.stringify({t:'permissao'}))}catch(e){r(false)}});
+    if(ok){state.settings.notify=true;save();$('menuDlg').close();toast('Notificações ativadas. Os lembretes tocam mesmo com o app fechado.')}
+    else toast('Permissão negada. Libere as notificações do app Tarefas nas configurações do Android.');
+    return;
+  }
   if(!('Notification' in window)){toast('Notificações indisponíveis aqui. No iPhone, adicione o app à Tela de Início.');return}
   const perm=Notification.permission==='granted'?'granted':await Notification.requestPermission();
   if(perm==='granted'){
@@ -1196,7 +1232,7 @@ $('mNotify').onclick=async()=>{
 $('mExport').onclick=()=>{
   const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='tarefas-backup-'+today()+'.json';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),15000); // o app Android lê o arquivo logo depois
   state.settings.lastBackup=today();save();
   $('menuDlg').close();toast('Backup exportado');
 };
