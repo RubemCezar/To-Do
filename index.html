@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Tarefas">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192-v2.png">
 <title>Minhas Tarefas</title>
 <style>
 :root{--bg:#f6f6f8;--card:#fff;--text:#18181b;--muted:#8b8b95;--line:#ececf0;--accent:#5b5bd6;--accent-soft:#ececfd;--high:#e5484d;--mid:#f5a524;--low:#a3a3ae;--blue:#3b82f6;--shadow:0 1px 2px rgba(20,20,40,.05),0 4px 14px rgba(20,20,40,.04)}
@@ -1167,8 +1167,8 @@ $('aGo').onclick=async()=>{
 
 async function notify(title,body,tag){
   try{const reg=await navigator.serviceWorker.getRegistration();
-    if(reg){await reg.showNotification(title,{body,tag,icon:'icon-192.png',badge:'icon-192.png'});return}}catch(e){}
-  try{new Notification(title,{body,tag,icon:'icon-192.png'})}catch(e){}
+    if(reg){await reg.showNotification(title,{body,tag,icon:'icon-192-v2.png',badge:'icon-192-v2.png'});return}}catch(e){}
+  try{new Notification(title,{body,tag,icon:'icon-192-v2.png'})}catch(e){}
 }
 function checkReminders(){
   if(!state.settings.notify||!('Notification' in window)||Notification.permission!=='granted')return;
