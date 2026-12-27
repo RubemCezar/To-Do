@@ -1134,7 +1134,8 @@ function decodeCode(c){
 }
 const ALEXA_URL='https://tarefas-alexa.rubem12machado.workers.dev';
 function fromKey(c){ // aceita também só a chave (API_KEY do código da skill), com ou sem aspas
-  const k=c.trim().replace(/^(const\s+)?API_KEY\s*=\s*/,'').replace(/;$/,'').replace(/^['"`‘’“”]+|['"`‘’“”]+$/g,'');
+  const k=c.replace(/[\s\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]+/g,'') // espaços, quebras e caracteres invisíveis que vêm ao copiar
+    .replace(/^(const)?API_KEY=/,'').replace(/^['"`‘’“”]+|['"`‘’“”;]+$/g,'');
   return /^[\x21-\x7e]{16,}$/.test(k)&&!/^https?:/.test(k)?{u:ALEXA_URL,k}:null;
 }
 const aHeaders=extra=>({Authorization:'Bearer '+alexa.k,...(extra||{})});
