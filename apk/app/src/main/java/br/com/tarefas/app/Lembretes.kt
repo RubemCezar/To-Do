@@ -58,43 +58,80 @@ object Lembretes {
         return futuros to perdidos
     }
 
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun guardados(c: Context): List<Item> =
-        ler(try { JSONArray(prefs(c).getString("itens", "[]")) } catch (e: Exception) { null })
-
-    private fun guardar(c: Context, itens: List<Item>) {
-        prefs(c).edit().putString("itens", paraJson(itens)).putStringSet("agendados", itens.map { it.id }.toSet()).apply()
+    /** A lista da pagina manda; a do segundo plano so acrescenta o que a pagina ainda nao conhece. */
+    fun unir(pagina: List<Item>, fundo: List<Item>): List<Item> {
+        val ids = pagina.map { it.id }.toSet()
+        return (pagina + fundo.filter { it.id !in ids }).sortedBy { it.at }
     }
 
-    /** Lista nova da pagina: troca todos os alarmes por estes. */
-    @Synchronized
-    fun substituir(c: Context, novos: List<Item>) {
-        val agora = System.currentTimeMillis()
-        val futuros = novos.filter { it.at > agora }
+    /** Marca de "ja avisei este lembrete neste horario". */
+    fun marca(item: Item) = "${item.id}@${item.at}"
+
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun lista(c: Context, chave: String): List<Item> =
+        ler(try { JSONArray(prefs(c).getString(chave, "[]")) } catch (e: Exception) { null })
+
+    private fun avisados(c: Context): Set<String> = prefs(c).getStringSet("avisados", emptySet()) ?: emptySet()
+
+    /** Avisa uma unica vez; guarda so as marcas das ultimas 12 h (depois disso o item nao volta mais). */
+    private fun avisar(c: Context, item: Item, perdido: Boolean) {
+        val antes = avisados(c)
+        if (marca(item) in antes) return
+        mostrar(c, item, perdido)
+        val limite = System.currentTimeMillis() - JANELA_PERDIDO_MS
+        val novas = antes.filter { (it.substringAfterLast('@').toLongOrNull() ?: 0L) > limite }.toSet() + marca(item)
+        prefs(c).edit().putStringSet("avisados", novas).apply()
+    }
+
+    /** Troca os alarmes pelos destas duas listas e guarda tudo. */
+    private fun aplicar(c: Context, pagina: List<Item>, fundo: List<Item>) {
+        val ativos = unir(pagina, fundo)
+        val ids = ativos.map { it.id }.toSet()
         val antigos = prefs(c).getStringSet("agendados", emptySet()) ?: emptySet()
-        val ids = futuros.map { it.id }.toSet()
         antigos.filter { it !in ids }.forEach { cancelar(c, it) }
-        futuros.forEach { agendar(c, it) }
-        guardar(c, futuros)
+        ativos.forEach { agendar(c, it) }
+        prefs(c).edit().putString("itens", paraJson(pagina)).putString("fundo", paraJson(fundo))
+            .putStringSet("agendados", ids).apply()
+    }
+
+    /** Lista nova da pagina (app aberto). [ligado] = lembretes ligados no menu. */
+    @Synchronized
+    fun substituir(c: Context, novos: List<Item>, ligado: Boolean) {
+        val futuros = novos.filter { it.at > System.currentTimeMillis() }
+        val ids = novos.map { it.id }.toSet()
+        aplicar(c, futuros, if (ligado) lista(c, "fundo").filter { it.id !in ids } else emptyList())
+    }
+
+    /** Lembretes do que a Alexa anotou e a pagina ainda nao importou (busca com o app fechado). */
+    @Synchronized
+    fun substituirFundo(c: Context, novos: List<Item>, ligado: Boolean) {
+        val pagina = lista(c, "itens")
+        val conhecidos = pagina.map { it.id }.toSet()
+        val (futuros, perdidos) = separar(
+            if (ligado) novos.filter { it.id !in conhecidos } else emptyList(), System.currentTimeMillis())
+        perdidos.forEach { avisar(c, it, perdido = true) } // passou da hora entre uma busca e outra
+        aplicar(c, pagina, futuros)
     }
 
     /** Depois de reiniciar, mudar o horario ou atualizar o app: agenda de novo o que esta guardado. */
     @Synchronized
     fun reagendar(c: Context) {
-        val (futuros, perdidos) = separar(guardados(c), System.currentTimeMillis())
-        futuros.forEach { agendar(c, it) }
-        perdidos.forEach { mostrar(c, it, perdido = true) }
-        guardar(c, futuros)
+        val agora = System.currentTimeMillis()
+        val (pagina, perdidosPagina) = separar(lista(c, "itens"), agora)
+        val (fundo, perdidosFundo) = separar(lista(c, "fundo"), agora)
+        unir(perdidosPagina, perdidosFundo).forEach { avisar(c, it, perdido = true) }
+        aplicar(c, pagina, fundo)
     }
 
-    /** Alarme tocou: avisa e tira o item da lista. */
+    /** Alarme tocou: avisa e tira o item das listas. */
     @Synchronized
     fun disparou(c: Context, id: String) {
-        val lista = guardados(c)
-        val item = lista.firstOrNull { it.id == id } ?: return
-        mostrar(c, item, perdido = System.currentTimeMillis() - item.at > 5 * 60_000L)
-        guardar(c, lista.filter { it.id != id })
+        val pagina = lista(c, "itens")
+        val fundo = lista(c, "fundo")
+        val item = unir(pagina, fundo).firstOrNull { it.id == id } ?: return
+        avisar(c, item, perdido = System.currentTimeMillis() - item.at > 5 * 60_000L)
+        aplicar(c, pagina.filter { it.id != id }, fundo.filter { it.id != id })
     }
 
     private fun intentAlarme(c: Context, id: String) =

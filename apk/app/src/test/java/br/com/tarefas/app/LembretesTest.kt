@@ -43,6 +43,14 @@ class LembretesTest {
         assertEquals(listOf("perdido"), perd.map { it.id })
     }
 
+    @Test fun unirPrefereAPaginaESomaOQueEhNovo() {
+        val pagina = listOf(Lembretes.Item("alexa:1", 500, "editada", ""))
+        val fundo = listOf(Lembretes.Item("alexa:1", 100, "antiga", ""), Lembretes.Item("alexa:2", 200, "nova", ""))
+        val u = Lembretes.unir(pagina, fundo)
+        assertEquals(listOf("alexa:2", "alexa:1"), u.map { it.id })
+        assertEquals("editada", u[1].titulo)
+    }
+
     @Test fun listaNulaOuVazia() {
         assertEquals(0, Lembretes.ler(null).size)
         assertEquals(0, Lembretes.ler(JSONArray()).size)

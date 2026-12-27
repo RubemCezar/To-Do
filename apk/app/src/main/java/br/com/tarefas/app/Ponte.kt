@@ -18,7 +18,7 @@ import org.json.JSONObject
 /**
  * Ponte pagina <-> app (objeto window.TarefasPonte, so para o site do app e so no frame principal).
  *  pagina -> app  {t:"pronto"}
- *                 {t:"lembretes", itens:[{id,at,titulo,texto}]}   lista inteira dos lembretes futuros
+ *                 {t:"lembretes", ligado, itens:[{id,at,titulo,texto}]}   lista inteira dos lembretes futuros
  *                 {t:"permissao"}                                  pede a permissao de notificacao
  *                 {t:"arquivo", nome, mime, b64}                   (gerada pelo app ao baixar um blob:)
  *  app -> pagina  {t:"permissao", ok:true|false}
@@ -44,7 +44,8 @@ object Ponte {
                 "pronto" -> proxy = resposta
                 "lembretes" -> {
                     val itens = Lembretes.ler(json.optJSONArray("itens"))
-                    Thread { Lembretes.substituir(app, itens) }.start()
+                    val ligado = json.optBoolean("ligado", true)
+                    Thread { Lembretes.substituir(app, itens, ligado) }.start()
                 }
                 "permissao" -> {
                     proxy = resposta

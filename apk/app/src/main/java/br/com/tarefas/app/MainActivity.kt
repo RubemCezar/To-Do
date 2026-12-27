@@ -64,6 +64,7 @@ class MainActivity : androidx.activity.ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
         Lembretes.criarCanal(this)
+        BuscaAlexa.agendar(this)
 
         val fundo = ContextCompat.getColor(this, R.color.fundo)
         raiz = FrameLayout(this).apply { setBackgroundColor(fundo) }
